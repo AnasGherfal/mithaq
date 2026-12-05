@@ -148,9 +148,7 @@ export function questionnaireCopy(locale: MobileLocale) {
       countries: ar
         ? "استخدم رموز دول من حرفين مفصولة بفواصل، مثل GB, CA."
         : "Use two-letter country codes separated by commas, such as GB, CA.",
-      unauthorized: ar
-        ? "انتهت جلستك. سجّل الدخول من جديد للمتابعة."
-        : "Your session ended. Sign in again to continue.",
+      unauthorized: ar ? "انتهت جلستك. سجّل الدخول من جديد للمتابعة." : "Your session ended. Sign in again to continue.",
       database: ar
         ? "تعذر حفظ إجاباتك الآن. لم نعتبر التسجيل مكتملاً؛ حاول مرة أخرى."
         : "We could not save your answers right now. Registration was not marked complete; try again.",
