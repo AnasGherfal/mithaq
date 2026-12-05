@@ -75,6 +75,7 @@ release contract:
 - `account-deletion-worker`: every 60 minutes or faster
 - `conversation-retention-worker`: every 24 hours or faster
 - `notification-retention-worker`: every 24 hours or faster
+- `member-photo-cleanup-worker`: every 60 minutes or faster
 
 Each scheduler target is POST-only and must be invoked from trusted
 infrastructure with the service-role credential. Do not put that credential in
@@ -97,7 +98,7 @@ freshness window.
    trusted worker/runtime configuration.
 6. With those real values loaded, run `pnpm release:preflight:staging` and do
    not continue until it passes.
-7. Deploy the four maintenance Edge Function entrypoints and configure hosted
+7. Deploy all five maintenance Edge Function entrypoints and configure hosted
    schedules with service-role credentials stored only in the trusted
    scheduler/runtime.
 8. Run each required worker once so readiness is based on real successful runs,
@@ -120,7 +121,7 @@ freshness window.
    and trusted server secrets separately from staging.
 5. With those real values loaded, run `pnpm release:preflight:production` and do
    not continue until it passes.
-6. Deploy the four maintenance Edge Function entrypoints, configure production
+6. Deploy all five maintenance Edge Function entrypoints, configure production
    schedules, and verify successful initial runs.
 7. Require a clean release-readiness result with no blocking workers.
 8. Deploy the reviewed web release.
