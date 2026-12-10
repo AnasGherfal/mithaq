@@ -7,6 +7,7 @@ import { ScreenShell } from "@/components/screen-shell";
 import { StateCard } from "@/components/state-card";
 import { TrustBadges } from "@/components/trust-badges";
 import type { MobileLocale } from "@/i18n";
+import { settleConversationRequest } from "@/lib/conversation-request";
 import { supabase } from "@/lib/supabase";
 import { colors, radius, shadows } from "@/theme";
 
@@ -106,11 +107,13 @@ export default function ConversationScreen() {
       const latestMessage = rows[rows.length - 1];
       if (!latestMessage || latestMessage.message_id === lastReadMessageIdRef.current) return;
 
-      const { error } = await supabase.rpc("mark_my_conversation_read", {
-        p_introduction_id: introductionId,
-        p_through: latestMessage.sent_at,
-      });
-      if (!error) lastReadMessageIdRef.current = latestMessage.message_id;
+      const result = await settleConversationRequest(() =>
+        supabase.rpc("mark_my_conversation_read", {
+          p_introduction_id: introductionId,
+          p_through: latestMessage.sent_at,
+        }),
+      );
+      if (result.ok && !result.value.error) lastReadMessageIdRef.current = latestMessage.message_id;
     },
     [introductionId],
   );
@@ -233,21 +236,23 @@ export default function ConversationScreen() {
     setOlderError(null);
     refreshingRef.current = true;
 
-    const { data, error } = await supabase.rpc("list_my_conversation_messages_v2", {
-      p_introduction_id: introductionId,
-      p_before_sent_at: oldestMessage.sent_at,
-      p_before_message_id: oldestMessage.message_id,
-      p_limit: PAGE_SIZE,
-    });
+    const result = await settleConversationRequest(() =>
+      supabase.rpc("list_my_conversation_messages_v2", {
+        p_introduction_id: introductionId,
+        p_before_sent_at: oldestMessage.sent_at,
+        p_before_message_id: oldestMessage.message_id,
+        p_limit: PAGE_SIZE,
+      }),
+    );
 
     refreshingRef.current = false;
     setLoadingOlder(false);
-    if (error) {
+    if (!result.ok || result.value.error) {
       setOlderError(copy.olderError);
       return;
     }
 
-    const rows = (data ?? []) as MessageRow[];
+    const rows = (result.value.data ?? []) as MessageRow[];
     setMessages((current) => mergeMessages(current, rows));
     setHasOlder(rows.length === PAGE_SIZE);
   }
@@ -264,14 +269,18 @@ export default function ConversationScreen() {
 
     setSending(true);
     setSendError(null);
-    const { error } = await supabase.rpc("send_conversation_message_idempotent", {
-      p_introduction_id: introductionId,
-      p_body: body,
-      p_client_nonce: attempt.nonce,
-    });
+    const nonce = attempt.nonce;
+    const result = await settleConversationRequest(() =>
+      supabase.rpc("send_conversation_message_idempotent", {
+        p_introduction_id: introductionId,
+        p_body: body,
+        p_client_nonce: nonce,
+      }),
+    );
 
-    if (error) {
-      const message = error.message.toLowerCase();
+    if (!result.ok || result.value.error) {
+      // Keep the same nonce after an uncertain network failure so retrying cannot duplicate a message.
+      const message = result.ok ? (result.value.error?.message ?? "").toLowerCase() : "";
       if (message.includes("idempotency conflict")) pendingSendRef.current = null;
       setSendError(message.includes("rate limit") ? copy.rateLimit : copy.sendError);
       setSending(false);
@@ -294,12 +303,14 @@ export default function ConversationScreen() {
     }
 
     setEnding(true);
-    const { error } = await supabase.rpc("end_my_conversation", {
-      p_introduction_id: introductionId,
-    });
+    const result = await settleConversationRequest(() =>
+      supabase.rpc("end_my_conversation", {
+        p_introduction_id: introductionId,
+      }),
+    );
     setEnding(false);
 
-    if (error) {
+    if (!result.ok || result.value.error) {
       setSendError(copy.endError);
       return;
     }
