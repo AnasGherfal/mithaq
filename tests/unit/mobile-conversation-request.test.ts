@@ -1,5 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { settleConversationRequest } from "../../apps/mobile/src/lib/conversation-request";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import * as ts from "typescript";
+import { beforeAll, describe, expect, it } from "vitest";
+
+type SettleConversationRequest = <T>(
+  request: () => PromiseLike<T>,
+) => Promise<{ ok: true; value: T } | { ok: false }>;
+
+let settleConversationRequest: SettleConversationRequest;
+
+beforeAll(async () => {
+  const sourcePath = resolve(
+    process.cwd(),
+    "apps/mobile/src/lib/conversation-request.ts",
+  );
+  const source = await readFile(sourcePath, "utf8");
+  const output = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    },
+    fileName: sourcePath,
+  }).outputText;
+  const moduleUrl = `data:text/javascript;base64,${Buffer.from(output).toString("base64")}`;
+  const loaded = (await import(moduleUrl)) as {
+    settleConversationRequest: SettleConversationRequest;
+  };
+  settleConversationRequest = loaded.settleConversationRequest;
+});
 
 describe("mobile conversation request recovery", () => {
   it("preserves successful RPC responses", async () => {
