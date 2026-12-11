@@ -63,19 +63,25 @@ Deno.serve(async (request) => {
     if (removeError) {
       failed += 1;
       console.error("member_photo_cleanup.remove_failed");
-      await admin.rpc("fail_member_photo_cleanup_job", {
-        p_job_id: job.job_id,
-        p_error_code: "storage_remove_failed",
-      });
+      const { data: markedFailed, error: failError } = await admin.rpc(
+        "fail_member_photo_cleanup_job",
+        {
+          p_job_id: job.job_id,
+          p_error_code: "storage_remove_failed",
+        },
+      );
+      if (failError || markedFailed !== true) {
+        console.error("member_photo_cleanup.failure_record_failed");
+      }
       continue;
     }
 
-    const { error: completeError } = await admin.rpc(
+    const { data: markedCompleted, error: completeError } = await admin.rpc(
       "complete_member_photo_cleanup_job",
       { p_job_id: job.job_id },
     );
 
-    if (completeError) {
+    if (completeError || markedCompleted !== true) {
       failed += 1;
       console.error("member_photo_cleanup.complete_failed");
       continue;
@@ -86,6 +92,6 @@ Deno.serve(async (request) => {
 
   return new Response(
     JSON.stringify({ claimed: jobs.length, completed, failed }),
-    { status: 200, headers: jsonHeaders },
+    { status: failed > 0 ? 500 : 200, headers: jsonHeaders },
   );
 });

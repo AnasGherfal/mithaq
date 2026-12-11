@@ -10,6 +10,11 @@ const contract = JSON.parse(
 
 const workers = [
   {
+    contractName: "member_photo_cleanup",
+    functionName: "member-photo-cleanup-worker",
+    rpcName: "claim_member_photo_cleanup_jobs",
+  },
+  {
     contractName: "introduction_expiry",
     functionName: "introduction-expiry-worker",
     rpcName: "expire_controlled_introductions",
@@ -55,6 +60,15 @@ describe("maintenance worker entrypoints", () => {
       expect(source).not.toMatch(/phone|email|message_body|access_token/i);
     });
   }
+
+  it("photo cleanup requires confirmed state transitions and signals failures", () => {
+    const source = readWorker("member-photo-cleanup-worker");
+
+    expect(source).toContain("failError || markedFailed !== true");
+    expect(source).toContain("completeError || markedCompleted !== true");
+    expect(source).toContain("status: failed > 0 ? 500 : 200");
+    expect(source).not.toContain(".message");
+  });
 
   it("retention workers require deployment-supplied policy cutoffs", () => {
     for (const worker of workers.filter(
