@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import packageJson from "../../package.json";
 import {
   getReleaseMetadata,
@@ -6,6 +6,20 @@ import {
 } from "@/lib/release-metadata";
 
 describe("release metadata", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("uses the Railway deployment commit without exposing other metadata", () => {
+    vi.stubEnv("RAILWAY_GIT_COMMIT_SHA", "1234567890abcdef");
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "abcdef1234567890");
+
+    expect(getReleaseMetadata().revision).toBe("1234567890ab");
+    expect(getReleaseMetadata({ revision: "abcdef1" }).revision).toBe(
+      "abcdef1",
+    );
+  });
+
   it("keeps only allowlisted deployment tiers", () => {
     expect(
       getReleaseMetadata({

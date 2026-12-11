@@ -28,6 +28,7 @@ export function sanitizeReleaseRevision(value: string | undefined) {
 export function getReleaseMetadata(input: ReleaseMetadataInput = {}) {
   const revision =
     input.revision ??
+    process.env.RAILWAY_GIT_COMMIT_SHA ??
     process.env.VERCEL_GIT_COMMIT_SHA ??
     process.env.GITHUB_SHA ??
     process.env.CF_PAGES_COMMIT_SHA;
