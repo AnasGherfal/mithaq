@@ -12,6 +12,7 @@ const forbiddenIdentifiers = [
     ),
     "SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN",
     "SUPABASE_DB_PASSWORD",
+    "MITHAQ_STAGING_PASSWORD",
     "DATABASE_URL",
   ]),
 ];

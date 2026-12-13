@@ -1,28 +1,73 @@
 import createMiddleware from "next-intl/middleware";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
+import { stagingAccessStatus } from "./lib/staging-access";
 import { refreshSupabaseSession } from "./lib/supabase/proxy";
 
 const handleInternationalization = createMiddleware(routing);
 
-export default async function proxy(request: NextRequest) {
-  const authResponse = await refreshSupabaseSession(request);
-  const intlResponse = handleInternationalization(request);
+function skipLocaleAndSession(pathname: string) {
+  return (
+    /^\/(?:api|serwist|~offline|_next|_vercel)/.test(pathname) ||
+    pathname.includes(".")
+  );
+}
 
-  for (const cookie of authResponse.cookies.getAll()) {
-    intlResponse.cookies.set(cookie);
+export default async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const tier = process.env.APP_ENV;
+  const status = stagingAccessStatus({
+    tier,
+    pathname,
+    authorization: request.headers.get("authorization"),
+    password: process.env.MITHAQ_STAGING_PASSWORD,
+  });
+
+  if (status !== 200) {
+    return new NextResponse(
+      status === 503 ? "Staging access unavailable" : "Authentication required",
+      {
+        status,
+        headers: {
+          "Cache-Control": "private, no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+          ...(status === 401
+            ? {
+                "WWW-Authenticate": 'Basic realm="Mithaq staging", charset="UTF-8"',
+              }
+            : {}),
+        },
+      },
+    );
   }
 
-  for (const header of ["cache-control", "expires", "pragma"] as const) {
-    const value = authResponse.headers.get(header);
-    if (value) {
-      intlResponse.headers.set(header, value);
+  let response: NextResponse;
+  if (skipLocaleAndSession(pathname)) {
+    response = NextResponse.next();
+  } else {
+    const authResponse = await refreshSupabaseSession(request);
+    response = handleInternationalization(request);
+
+    for (const cookie of authResponse.cookies.getAll()) {
+      response.cookies.set(cookie);
+    }
+
+    for (const header of ["cache-control", "expires", "pragma"] as const) {
+      const value = authResponse.headers.get(header);
+      if (value) {
+        response.headers.set(header, value);
+      }
     }
   }
 
-  return intlResponse;
+  if (tier === "staging") {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+
+  return response;
 }
 
 export const config = {
-  matcher: "/((?!api|serwist|~offline|_next|_vercel|.*\\..*).*)",
+  matcher: "/:path*",
 };
