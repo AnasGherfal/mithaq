@@ -88,8 +88,9 @@ freshness window.
 
 ## Staging release
 
-For Railway web hosting, follow the [hosting migration runbook](./RAILWAY_HOSTING.md).
-The same database, security, and acceptance gates apply regardless of provider.
+For Railway web hosting, follow the
+[hosting migration runbook](./RAILWAY_HOSTING.md). The same database, security,
+and acceptance gates apply regardless of provider.
 
 1. Link only the `mithaq-staging` Supabase project.
 2. Review `supabase db push --dry-run` output.
