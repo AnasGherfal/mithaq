@@ -32,17 +32,19 @@ describe("staging access boundary", () => {
     }
   });
 
-  it.each(["/ar", "/api/private", "/_next/data/test/ar.json", "/serwist/sw.js"])(
-    "requires valid staging credentials on %s",
-    (pathname) => {
-      const input = { tier: "staging", pathname, password };
-      expect(stagingAccessStatus({ ...input, authorization: null })).toBe(401);
-      expect(
-        stagingAccessStatus({ ...input, authorization: "Basic YTpi" }),
-      ).toBe(401);
-      expect(stagingAccessStatus({ ...input, authorization })).toBe(200);
-    },
-  );
+  it.each([
+    "/ar",
+    "/api/private",
+    "/_next/data/test/ar.json",
+    "/serwist/sw.js",
+  ])("requires valid staging credentials on %s", (pathname) => {
+    const input = { tier: "staging", pathname, password };
+    expect(stagingAccessStatus({ ...input, authorization: null })).toBe(401);
+    expect(stagingAccessStatus({ ...input, authorization: "Basic YTpi" })).toBe(
+      401,
+    );
+    expect(stagingAccessStatus({ ...input, authorization })).toBe(200);
+  });
 
   it("exempts only the exact health endpoint", () => {
     const input = {
@@ -51,7 +53,9 @@ describe("staging access boundary", () => {
       password: undefined,
     };
 
-    expect(stagingAccessStatus({ ...input, pathname: "/api/health" })).toBe(200);
+    expect(stagingAccessStatus({ ...input, pathname: "/api/health" })).toBe(
+      200,
+    );
     expect(
       stagingAccessStatus({ ...input, pathname: "/api/health/private" }),
     ).toBe(503);

@@ -33,7 +33,8 @@ export default async function proxy(request: NextRequest) {
           "X-Robots-Tag": "noindex, nofollow",
           ...(status === 401
             ? {
-                "WWW-Authenticate": 'Basic realm="Mithaq staging", charset="UTF-8"',
+                "WWW-Authenticate":
+                  'Basic realm="Mithaq staging", charset="UTF-8"',
               }
             : {}),
         },
