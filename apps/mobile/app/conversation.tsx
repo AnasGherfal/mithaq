@@ -7,7 +7,7 @@ import { ScreenShell } from "@/components/screen-shell";
 import { StateCard } from "@/components/state-card";
 import { TrustBadges } from "@/components/trust-badges";
 import type { MobileLocale } from "@/i18n";
-import { settleConversationRequest } from "@/lib/conversation-request";
+import { isConversationAccessDenied, settleConversationRequest } from "@/lib/conversation-request";
 import { supabase } from "@/lib/supabase";
 import { colors, radius, shadows } from "@/theme";
 
@@ -100,6 +100,22 @@ export default function ConversationScreen() {
   const pendingSendRef = useRef<PendingSend | null>(null);
   const failureCountRef = useRef(0);
   const lastReadMessageIdRef = useRef<string | null>(null);
+  const accessEpochRef = useRef(0);
+
+  const clearRevokedConversation = useCallback(() => {
+    accessEpochRef.current += 1;
+    pendingSendRef.current = null;
+    lastReadMessageIdRef.current = null;
+    setMessages([]);
+    setPreview(null);
+    setDraft("");
+    setHasOlder(false);
+    setConfirmEnd(false);
+    setOlderError(null);
+    setSendError(null);
+    setLoadError(true);
+    setLoading(false);
+  }, []);
 
   const markVisibleMessagesRead = useCallback(
     async (rows: MessageRow[]) => {
@@ -122,6 +138,7 @@ export default function ConversationScreen() {
     async (showLoading: boolean) => {
       if (!validIntroduction || refreshingRef.current) return;
       refreshingRef.current = true;
+      const accessEpoch = accessEpochRef.current;
       if (showLoading) {
         setLoading(true);
         setLoadError(false);
@@ -147,10 +164,12 @@ export default function ConversationScreen() {
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) {
-          failRefresh();
+          if (isConversationAccessDenied(sessionError)) clearRevokedConversation();
+          else failRefresh();
           return;
         }
         if (!sessionData.session) {
+          clearRevokedConversation();
           router.replace({ pathname: "/auth", params: { locale } });
           return;
         }
@@ -162,7 +181,8 @@ export default function ConversationScreen() {
             p_introduction_id: introductionId,
           });
           if (openError) {
-            failRefresh();
+            if (isConversationAccessDenied(openError)) clearRevokedConversation();
+            else failRefresh();
             return;
           }
         }
@@ -180,6 +200,11 @@ export default function ConversationScreen() {
             : Promise.resolve(null),
         ]);
 
+        if (accessEpoch !== accessEpochRef.current) return;
+        if (isConversationAccessDenied(messageResult.error) || isConversationAccessDenied(previewResult?.error)) {
+          clearRevokedConversation();
+          return;
+        }
         if (messageResult.error || previewResult?.error) {
           failRefresh();
           return;
@@ -203,7 +228,7 @@ export default function ConversationScreen() {
         refreshingRef.current = false;
       }
     },
-    [introductionId, locale, markVisibleMessagesRead, validIntroduction],
+    [clearRevokedConversation, introductionId, locale, markVisibleMessagesRead, validIntroduction],
   );
 
   useEffect(() => {
@@ -235,6 +260,7 @@ export default function ConversationScreen() {
     setLoadingOlder(true);
     setOlderError(null);
     refreshingRef.current = true;
+    const accessEpoch = accessEpochRef.current;
 
     const result = await settleConversationRequest(() =>
       supabase.rpc("list_my_conversation_messages_v2", {
@@ -247,6 +273,11 @@ export default function ConversationScreen() {
 
     refreshingRef.current = false;
     setLoadingOlder(false);
+    if (accessEpoch !== accessEpochRef.current) return;
+    if (result.ok && isConversationAccessDenied(result.value.error)) {
+      clearRevokedConversation();
+      return;
+    }
     if (!result.ok || result.value.error) {
       setOlderError(copy.olderError);
       return;
@@ -270,6 +301,7 @@ export default function ConversationScreen() {
     setSending(true);
     setSendError(null);
     const nonce = attempt.nonce;
+    const accessEpoch = accessEpochRef.current;
     const result = await settleConversationRequest(() =>
       supabase.rpc("send_conversation_message_idempotent", {
         p_introduction_id: introductionId,
@@ -278,6 +310,15 @@ export default function ConversationScreen() {
       }),
     );
 
+    if (accessEpoch !== accessEpochRef.current) {
+      setSending(false);
+      return;
+    }
+    if (result.ok && isConversationAccessDenied(result.value.error)) {
+      clearRevokedConversation();
+      setSending(false);
+      return;
+    }
     if (!result.ok || result.value.error) {
       // Keep the same nonce after an uncertain network failure so retrying cannot duplicate a message.
       const message = result.ok ? (result.value.error?.message ?? "").toLowerCase() : "";
@@ -310,6 +351,10 @@ export default function ConversationScreen() {
     );
     setEnding(false);
 
+    if (result.ok && isConversationAccessDenied(result.value.error)) {
+      clearRevokedConversation();
+      return;
+    }
     if (!result.ok || result.value.error) {
       setSendError(copy.endError);
       return;

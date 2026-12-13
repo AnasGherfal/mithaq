@@ -8,6 +8,9 @@ type SettleConversationRequest = <T>(
 ) => Promise<{ ok: true; value: T } | { ok: false }>;
 
 let settleConversationRequest: SettleConversationRequest;
+let isConversationAccessDenied: (
+  error: { code?: string; message?: string } | null | undefined,
+) => boolean;
 
 beforeAll(async () => {
   const sourcePath = resolve(
@@ -25,8 +28,10 @@ beforeAll(async () => {
   const moduleUrl = `data:text/javascript;base64,${Buffer.from(output).toString("base64")}`;
   const loaded = (await import(moduleUrl)) as {
     settleConversationRequest: SettleConversationRequest;
+    isConversationAccessDenied: typeof isConversationAccessDenied;
   };
   settleConversationRequest = loaded.settleConversationRequest;
+  isConversationAccessDenied = loaded.isConversationAccessDenied;
 });
 
 describe("mobile conversation request recovery", () => {
@@ -56,5 +61,30 @@ describe("mobile conversation request recovery", () => {
         throw new Error("request initialization failed");
       }),
     ).resolves.toEqual({ ok: false });
+  });
+});
+
+describe("mobile conversation access loss", () => {
+  it.each([
+    { message: "conversation unavailable" },
+    { message: "authentication required" },
+    { message: "introduction unavailable" },
+    { message: "introduction preview unavailable" },
+    { code: "42501" },
+    { code: "PGRST301" },
+    { code: "PGRST303" },
+  ])("recognizes confirmed access loss: %j", (error) => {
+    expect(isConversationAccessDenied(error)).toBe(true);
+  });
+
+  it.each([
+    null,
+    undefined,
+    { message: "Failed to fetch" },
+    { message: "message rate limit reached" },
+    { message: "message idempotency conflict" },
+    { code: "57014", message: "statement timeout" },
+  ])("preserves retryable or unrelated errors: %j", (error) => {
+    expect(isConversationAccessDenied(error)).toBe(false);
   });
 });
