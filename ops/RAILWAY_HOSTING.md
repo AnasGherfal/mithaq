@@ -60,6 +60,6 @@ in this file or repository. The health endpoint reads the GitHub-triggered
    not redirect production traffic until production verification succeeds. Keep
    the last known-good Railway deployment available for rollback.
 
-The dedicated Railway project and staging environment now exist. Keep the
-Mithaq service separate from unrelated projects and do not change billing
-or delete unrelated resources as part of a release.
+The dedicated Railway project and staging environment now exist. Keep the Mithaq
+service separate from unrelated projects and do not change billing or delete
+unrelated resources as part of a release.
