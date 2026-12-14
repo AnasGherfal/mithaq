@@ -246,7 +246,11 @@ export default function VerifyScreen() {
       ) : null}
 
       <View style={styles.actions}>
-        <PrimaryButton disabled={!phone || code.length !== 6 || resending} loading={loading} onPress={() => void verifyCode()}>
+        <PrimaryButton
+          disabled={!phone || code.length !== 6 || resending}
+          loading={loading}
+          onPress={() => void verifyCode()}
+        >
           {loading ? copy.verifying : copy.verify}
         </PrimaryButton>
         <PrimaryButton

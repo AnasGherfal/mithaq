@@ -9,7 +9,7 @@ export function normalizeArabicDigits(value: string): string {
 export function normalizeLibyanMobile(value: string): string | null {
   const compact = normalizeArabicDigits(value).replace(/[\s()-]/g, "");
   const match = compact.match(/^(?:(?:\+218|00218|218)?0?)?(9\d{8})$/);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 export function normalizeVerificationCode(value: string): string {

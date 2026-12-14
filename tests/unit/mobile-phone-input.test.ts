@@ -7,7 +7,10 @@ let normalizeLibyanMobile: (value: string) => string | null;
 let normalizeVerificationCode: (value: string) => string;
 
 beforeAll(async () => {
-  const sourcePath = resolve(process.cwd(), "apps/mobile/src/lib/phone-input.ts");
+  const sourcePath = resolve(
+    process.cwd(),
+    "apps/mobile/src/lib/phone-input.ts",
+  );
   const source = await readFile(sourcePath, "utf8");
   const output = ts.transpileModule(source, {
     compilerOptions: {
