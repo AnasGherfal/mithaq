@@ -155,7 +155,11 @@ describe("staging hosted access verification", () => {
     });
     expect(calls).toHaveLength(12);
     expect(calls.every((call) => call.redirect === "error")).toBe(true);
-    expect(calls.filter((call) => call.headers.Authorization === authorization).map((call) => call.path)).toEqual(["/ar", "/en"]);
+    expect(
+      calls
+        .filter((call) => call.headers.Authorization === authorization)
+        .map((call) => call.path),
+    ).toEqual(["/ar", "/en"]);
   });
 
   it("rejects staging that exposes routes before sending valid credentials", async () => {

@@ -15,7 +15,9 @@ export function validateHostedBaseUrl(value) {
   }
 
   if (url.username || url.password || url.search || url.hash) {
-    throw new Error("Hosted release URL must not contain credentials, query or fragment");
+    throw new Error(
+      "Hosted release URL must not contain credentials, query or fragment",
+    );
   }
 
   const hostname = url.hostname.toLowerCase();
@@ -136,23 +138,35 @@ export async function verifyStagingAccess({
   fetchImpl = fetch,
 }) {
   if (typeof password !== "string" || password.length < 32) {
-    throw new Error("MITHAQ_STAGING_PASSWORD must contain at least 32 characters");
+    throw new Error(
+      "MITHAQ_STAGING_PASSWORD must contain at least 32 characters",
+    );
   }
 
   const errors = [];
   const authorization = `Basic ${Buffer.from(`mithaq:${password}`).toString("base64")}`;
   const invalidAuthorization = `Basic ${Buffer.from("mithaq:invalid").toString("base64")}`;
-  for (const pathname of ["/", "/ar", "/en", "/api/access-check", "/serwist/access-check.js"]) {
+  for (const pathname of [
+    "/",
+    "/ar",
+    "/en",
+    "/api/access-check",
+    "/serwist/access-check.js",
+  ]) {
     for (const headers of [{}, { Authorization: invalidAuthorization }]) {
       const response = await fetchImpl(new URL(pathname, baseUrl), {
         redirect: "error",
         headers,
       });
       if (response.status !== 401) {
-        errors.push(`staging ${pathname} must deny unauthorized access (HTTP ${response.status})`);
+        errors.push(
+          `staging ${pathname} must deny unauthorized access (HTTP ${response.status})`,
+        );
       }
       if (!response.headers.get("www-authenticate")?.startsWith("Basic ")) {
-        errors.push(`staging ${pathname} must challenge with Basic authentication`);
+        errors.push(
+          `staging ${pathname} must challenge with Basic authentication`,
+        );
       }
       errors.push(...validateStagingCacheHeaders(response.headers));
       await response.body?.cancel();
@@ -160,7 +174,9 @@ export async function verifyStagingAccess({
   }
 
   if (errors.length > 0) {
-    throw new Error(`Staging access verification failed:\n- ${errors.join("\n- ")}`);
+    throw new Error(
+      `Staging access verification failed:\n- ${errors.join("\n- ")}`,
+    );
   }
 
   for (const pathname of ["/ar", "/en"]) {
@@ -169,7 +185,9 @@ export async function verifyStagingAccess({
       headers: { Authorization: authorization },
     });
     if (!response.ok) {
-      errors.push(`authorized staging ${pathname} returned HTTP ${response.status}`);
+      errors.push(
+        `authorized staging ${pathname} returned HTTP ${response.status}`,
+      );
     }
     errors.push(...validateStagingCacheHeaders(response.headers));
     errors.push(...validateHostedHeaders(response.headers, "staging"));
@@ -177,7 +195,9 @@ export async function verifyStagingAccess({
   }
 
   if (errors.length > 0) {
-    throw new Error(`Staging access verification failed:\n- ${errors.join("\n- ")}`);
+    throw new Error(
+      `Staging access verification failed:\n- ${errors.join("\n- ")}`,
+    );
   }
 }
 
@@ -222,7 +242,11 @@ export async function verifyHostedRelease({
   );
 
   if (tier === "staging") {
-    await verifyStagingAccess({ baseUrl: url, password: stagingPassword, fetchImpl });
+    await verifyStagingAccess({
+      baseUrl: url,
+      password: stagingPassword,
+      fetchImpl,
+    });
   } else {
     for (const pathname of ["/ar", "/en"]) {
       const response = await fetchImpl(new URL(pathname, url), {

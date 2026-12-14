@@ -8,7 +8,14 @@ const password = "local-ci-staging-password-fixture-only";
 async function withStagingServer(stagingPassword, check) {
   const server = spawn(
     process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3100"],
+    [
+      "node_modules/next/dist/bin/next",
+      "start",
+      "--hostname",
+      "127.0.0.1",
+      "--port",
+      "3100",
+    ],
     {
       stdio: "inherit",
       env: {
@@ -22,7 +29,8 @@ async function withStagingServer(stagingPassword, check) {
   try {
     let ready = false;
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      if (server.exitCode !== null) throw new Error("Staging server exited before readiness");
+      if (server.exitCode !== null)
+        throw new Error("Staging server exited before readiness");
       try {
         const response = await fetch(new URL("/api/health", baseUrl), {
           redirect: "error",
@@ -48,7 +56,8 @@ async function withStagingServer(stagingPassword, check) {
 
 await withStagingServer("", async () => {
   const response = await fetch(new URL("/ar", baseUrl), { redirect: "error" });
-  if (response.status !== 503) throw new Error("Staging without a password must fail closed");
+  if (response.status !== 503)
+    throw new Error("Staging without a password must fail closed");
   await response.body?.cancel();
 });
 
