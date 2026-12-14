@@ -1,15 +1,15 @@
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { PrimaryButton } from "@/components/primary-button";
 import { ScreenShell } from "@/components/screen-shell";
 import { mobileCopy, type MobileLocale } from "@/i18n";
+import { normalizeArabicDigits, normalizeLibyanMobile } from "@/lib/phone-input";
 import { supabase } from "@/lib/supabase";
 import { colors, radius } from "@/theme";
 
 const libyaDialCode = "+218";
-const localPhonePattern = /^9\d{8}$/;
 const pendingPhoneKey = "mithaq.pending.phone";
 const pendingLocaleKey = "mithaq.pending.locale";
 const previewTestLocalPhone = "910000001";
@@ -23,12 +23,13 @@ export default function AuthScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const localPhone = useMemo(() => phone.replace(/\D/g, "").slice(0, 9), [phone]);
-  const normalizedPhone = `${libyaDialCode}${localPhone}`;
-  const valid = localPhonePattern.test(localPhone);
+  const sendingRef = useRef(false);
+  const localPhone = normalizeLibyanMobile(phone);
+  const normalizedPhone = `${libyaDialCode}${localPhone ?? ""}`;
+  const valid = localPhone !== null;
 
   async function sendCode() {
-    if (loading) return;
+    if (sendingRef.current) return;
 
     if (!valid) {
       setError(
@@ -39,6 +40,7 @@ export default function AuthScreen() {
       return;
     }
 
+    sendingRef.current = true;
     setLoading(true);
     setError(null);
 
@@ -86,6 +88,7 @@ export default function AuthScreen() {
           : "We could not connect to send the verification code. Check your network and try again.",
       );
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   }
@@ -96,8 +99,8 @@ export default function AuthScreen() {
       title={copy.phoneTitle}
       body={
         rtl
-          ? "أدخل رقمك الليبي. سنضيف رمز ليبيا تلقائياً ولن تحتاج إلى كتابة +218."
-          : "Enter your Libyan mobile number. We add Libya's +218 code automatically."
+          ? "أدخل رقمك الليبي أو الصقه كاملاً. سنضيف رمز ليبيا تلقائياً."
+          : "Enter or paste your Libyan mobile number. We add Libya's country code automatically."
       }
       rtl={rtl}
       footer={
@@ -121,16 +124,17 @@ export default function AuthScreen() {
             accessibilityHint={rtl ? "أدخل تسعة أرقام تبدأ بالرقم 9" : "Enter nine digits beginning with 9"}
             autoComplete="tel"
             keyboardType="number-pad"
-            value={localPhone}
+            value={phone}
+            editable={!loading}
             onChangeText={(value) => {
-              setPhone(value.replace(/\D/g, "").slice(0, 9));
+              setPhone(normalizeLibyanMobile(value) ?? normalizeArabicDigits(value));
               if (error) setError(null);
             }}
             onSubmitEditing={() => {
               if (valid) void sendCode();
             }}
             returnKeyType="done"
-            maxLength={9}
+            maxLength={32}
             placeholder="9XXXXXXXX"
             placeholderTextColor={colors.mutedSoft}
             selectionColor={colors.primary}

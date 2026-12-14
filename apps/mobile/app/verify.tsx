@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { PrimaryButton } from "@/components/primary-button";
 import { ScreenShell } from "@/components/screen-shell";
 import { mobileCopy, type MobileLocale } from "@/i18n";
+import { normalizeVerificationCode } from "@/lib/phone-input";
 import { supabase } from "@/lib/supabase";
 import { colors, radius } from "@/theme";
 
@@ -26,6 +27,7 @@ export default function VerifyScreen() {
   const [resendIn, setResendIn] = useState(resendCooldownSeconds);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const requestInFlight = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -60,13 +62,14 @@ export default function VerifyScreen() {
   }, [resendIn]);
 
   async function verifyCode() {
-    if (loading) return;
+    if (requestInFlight.current) return;
 
     if (!phone || !/^\d{6}$/.test(code)) {
       setError(copy.invalidCode);
       return;
     }
 
+    requestInFlight.current = true;
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -103,13 +106,15 @@ export default function VerifyScreen() {
     } catch {
       setError(copy.genericError);
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }
 
   async function resendCode() {
-    if (!phone || resendIn > 0 || resending || loading) return;
+    if (!phone || resendIn > 0 || requestInFlight.current) return;
 
+    requestInFlight.current = true;
     setResending(true);
     setError(null);
     setNotice(null);
@@ -135,7 +140,16 @@ export default function VerifyScreen() {
 
       setCode(__DEV__ && previewTestPhones.has(phone) ? previewTestCode : "");
       setResendIn(resendCooldownSeconds);
-      setNotice(rtl ? "تم تجهيز رمز الاختبار من جديد." : "The preview test code is ready again.");
+      const preview = __DEV__ && previewTestPhones.has(phone);
+      setNotice(
+        preview
+          ? rtl
+            ? "تم تجهيز رمز الاختبار من جديد."
+            : "The preview test code is ready again."
+          : rtl
+            ? "تم إرسال رمز تحقق جديد. تحقق من الرسائل على هاتفك."
+            : "A new verification code was sent. Check your phone messages.",
+      );
     } catch {
       setError(
         rtl
@@ -143,6 +157,7 @@ export default function VerifyScreen() {
           : "We could not connect to send a new code. Check your network and try again.",
       );
     } finally {
+      requestInFlight.current = false;
       setResending(false);
     }
   }
@@ -196,15 +211,16 @@ export default function VerifyScreen() {
           autoComplete="one-time-code"
           keyboardType="number-pad"
           value={code}
+          editable={!loading && !resending}
           onChangeText={(value) => {
-            setCode(value.replace(/\D/g, "").slice(0, 6));
+            setCode(normalizeVerificationCode(value));
             if (error) setError(null);
           }}
           onSubmitEditing={() => {
             if (code.length === 6) void verifyCode();
           }}
           returnKeyType="done"
-          maxLength={6}
+          maxLength={16}
           textAlign="center"
           selectionColor={colors.primary}
           style={styles.codeInput}
@@ -230,7 +246,7 @@ export default function VerifyScreen() {
       ) : null}
 
       <View style={styles.actions}>
-        <PrimaryButton disabled={!phone || code.length !== 6} loading={loading} onPress={() => void verifyCode()}>
+        <PrimaryButton disabled={!phone || code.length !== 6 || resending} loading={loading} onPress={() => void verifyCode()}>
           {loading ? copy.verifying : copy.verify}
         </PrimaryButton>
         <PrimaryButton
