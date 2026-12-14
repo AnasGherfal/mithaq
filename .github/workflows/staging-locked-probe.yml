@@ -19,7 +19,7 @@ jobs:
       - name: Verify HTTPS health and fail-closed staging access
         env:
           STAGING_ORIGIN: https://mithaq-web-staging.up.railway.app
-          EXPECTED_REVISION: d0b449fec77b
+          EXPECTED_REVISION: 12bb9b1f1693
         run: |
           node --input-type=module <<'NODE'
           import { setTimeout as delay } from "node:timers/promises";
