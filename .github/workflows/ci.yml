@@ -81,6 +81,9 @@ jobs:
           pnpm exec prettier --write .
           git diff -- .
 
+      - name: Verify staging access on a running application
+        run: node scripts/test-staging-access.mjs
+
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 

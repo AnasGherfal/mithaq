@@ -5,6 +5,7 @@ import {
   validateHostedBaseUrl,
   validateHostedHeaders,
   verifyHostedRelease,
+  verifyStagingAccess,
 } from "../../scripts/verify-hosted-release.mjs";
 
 describe("hosted release verification", () => {
@@ -114,7 +115,67 @@ describe("hosted release verification", () => {
     });
     expect(calls).toEqual([
       "https://mithaq.example/api/health",
-      "https://mithaq.example/",
+      "https://mithaq.example/ar",
+      "https://mithaq.example/en",
     ]);
+  });
+});
+
+describe("staging hosted access verification", () => {
+  const password = "test-fixture-password-not-a-real-secret";
+  const authorization = `Basic ${Buffer.from(`mithaq:${password}`).toString("base64")}`;
+  const secureHeaders = {
+    "content-security-policy":
+      "default-src 'self'; object-src 'none'; frame-ancestors 'none'",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-frame-options": "DENY",
+    "permissions-policy":
+      "camera=(), microphone=(), geolocation=(), payment=()",
+    "cache-control": "private, no-store",
+    "x-robots-tag": "noindex, nofollow",
+  };
+
+  it("tests unauthorized and authorized routes without following redirects", async () => {
+    const calls = [];
+    await verifyStagingAccess({
+      baseUrl: "https://staging.example.com",
+      password,
+      fetchImpl: async (input, options) => {
+        calls.push({ path: input.pathname, ...options });
+        const allowed = options.headers.Authorization === authorization;
+        return new Response("fixture", {
+          status: allowed ? 200 : 401,
+          headers: {
+            ...secureHeaders,
+            "www-authenticate": 'Basic realm="Mithaq staging"',
+          },
+        });
+      },
+    });
+    expect(calls).toHaveLength(12);
+    expect(calls.every((call) => call.redirect === "error")).toBe(true);
+    expect(calls.filter((call) => call.headers.Authorization === authorization).map((call) => call.path)).toEqual(["/ar", "/en"]);
+  });
+
+  it("rejects staging that exposes routes before sending valid credentials", async () => {
+    const calls = [];
+    await expect(
+      verifyStagingAccess({
+        baseUrl: "https://staging.example.com",
+        password,
+        fetchImpl: async (_input, options) => {
+          calls.push(options.headers.Authorization);
+          return new Response("unprotected", { status: 200 });
+        },
+      }),
+    ).rejects.toThrow("must deny unauthorized access");
+    expect(calls).not.toContain(authorization);
+  });
+
+  it("fails without a configured password", async () => {
+    await expect(
+      verifyStagingAccess({ baseUrl: "https://staging.example.com" }),
+    ).rejects.toThrow("MITHAQ_STAGING_PASSWORD");
   });
 });

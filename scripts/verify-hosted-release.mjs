@@ -14,11 +14,16 @@ export function validateHostedBaseUrl(value) {
     throw new Error("Hosted release verification requires HTTPS");
   }
 
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error("Hosted release URL must not contain credentials, query or fragment");
+  }
+
   const hostname = url.hostname.toLowerCase();
   if (
     hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "::1"
+    hostname.startsWith("127.") ||
+    hostname === "::1" ||
+    hostname === "[::1]"
   ) {
     throw new Error(
       "Hosted release verification cannot target a local address",
@@ -114,10 +119,73 @@ export function validateHostedHeaders(headers, tier) {
   return errors;
 }
 
+function validateStagingCacheHeaders(headers) {
+  const errors = [];
+  if (!headers.get("cache-control")?.includes("no-store")) {
+    errors.push("staging response must not be stored");
+  }
+  if (!headers.get("x-robots-tag")?.includes("noindex")) {
+    errors.push("staging response must not be indexed");
+  }
+  return errors;
+}
+
+export async function verifyStagingAccess({
+  baseUrl,
+  password,
+  fetchImpl = fetch,
+}) {
+  if (typeof password !== "string" || password.length < 32) {
+    throw new Error("MITHAQ_STAGING_PASSWORD must contain at least 32 characters");
+  }
+
+  const errors = [];
+  const authorization = `Basic ${Buffer.from(`mithaq:${password}`).toString("base64")}`;
+  const invalidAuthorization = `Basic ${Buffer.from("mithaq:invalid").toString("base64")}`;
+  for (const pathname of ["/", "/ar", "/en", "/api/access-check", "/serwist/access-check.js"]) {
+    for (const headers of [{}, { Authorization: invalidAuthorization }]) {
+      const response = await fetchImpl(new URL(pathname, baseUrl), {
+        redirect: "error",
+        headers,
+      });
+      if (response.status !== 401) {
+        errors.push(`staging ${pathname} must deny unauthorized access (HTTP ${response.status})`);
+      }
+      if (!response.headers.get("www-authenticate")?.startsWith("Basic ")) {
+        errors.push(`staging ${pathname} must challenge with Basic authentication`);
+      }
+      errors.push(...validateStagingCacheHeaders(response.headers));
+      await response.body?.cancel();
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`Staging access verification failed:\n- ${errors.join("\n- ")}`);
+  }
+
+  for (const pathname of ["/ar", "/en"]) {
+    const response = await fetchImpl(new URL(pathname, baseUrl), {
+      redirect: "error",
+      headers: { Authorization: authorization },
+    });
+    if (!response.ok) {
+      errors.push(`authorized staging ${pathname} returned HTTP ${response.status}`);
+    }
+    errors.push(...validateStagingCacheHeaders(response.headers));
+    errors.push(...validateHostedHeaders(response.headers, "staging"));
+    await response.body?.cancel();
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`Staging access verification failed:\n- ${errors.join("\n- ")}`);
+  }
+}
+
 export async function verifyHostedRelease({
   baseUrl,
   tier,
   revision,
+  stagingPassword,
   fetchImpl = fetch,
 }) {
   if (!hostedTiers.has(tier)) {
@@ -153,11 +221,20 @@ export async function verifyHostedRelease({
     }),
   );
 
-  const rootResponse = await fetchImpl(url, { redirect: "error" });
-  if (!rootResponse.ok) {
-    throw new Error(`Hosted root returned HTTP ${rootResponse.status}`);
+  if (tier === "staging") {
+    await verifyStagingAccess({ baseUrl: url, password: stagingPassword, fetchImpl });
+  } else {
+    for (const pathname of ["/ar", "/en"]) {
+      const response = await fetchImpl(new URL(pathname, url), {
+        redirect: "error",
+      });
+      if (!response.ok) {
+        throw new Error(`Hosted ${pathname} returned HTTP ${response.status}`);
+      }
+      errors.push(...validateHostedHeaders(response.headers, tier));
+      await response.body?.cancel();
+    }
   }
-  errors.push(...validateHostedHeaders(rootResponse.headers, tier));
 
   if (errors.length > 0) {
     throw new Error(
@@ -180,7 +257,12 @@ async function main() {
 
   if (!baseUrl) throw new Error("MITHAQ_RELEASE_BASE_URL is required");
 
-  const result = await verifyHostedRelease({ baseUrl, tier, revision });
+  const result = await verifyHostedRelease({
+    baseUrl,
+    tier,
+    revision,
+    stagingPassword: process.env.MITHAQ_STAGING_PASSWORD,
+  });
   console.log(
     `Hosted Mithaq ${result.tier} release verified: v${result.version} ${result.revision} at ${result.origin}`,
   );
