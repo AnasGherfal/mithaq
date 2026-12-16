@@ -1,21 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
-import { z } from "zod";
 import { Check, LockKeyhole, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { waitlistCopy } from "./copy";
+import { normalizeWaitlistPhone } from "./phone-input";
 import { recordReferralMilestone } from "./referral-actions";
-
-const phoneSchema = z
-  .string()
-  .trim()
-  .regex(/^\+[1-9]\d{7,14}$/);
 
 export function WaitlistAuthStart() {
   const locale = useLocale() === "en" ? "en" : "ar";
@@ -26,38 +21,49 @@ export function WaitlistAuthStart() {
   const [intentConfirmed, setIntentConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
     setError(null);
-    const parsedPhone = phoneSchema.safeParse(phone);
-    if (!parsedPhone.success || !ageConfirmed || !intentConfirmed) {
+    const normalizedPhone = normalizeWaitlistPhone(phone);
+    if (!normalizedPhone || !ageConfirmed || !intentConfirmed) {
       setError(copy.error);
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
-    const supabase = createSupabaseBrowserClient();
-    const { error: otpError } = await supabase.auth.signInWithOtp({
-      phone: parsedPhone.data,
-      options: { data: { preferred_locale: locale }, shouldCreateUser: true },
-    });
+    try {
+      // Persist the flow before requesting an SMS so storage failures do not
+      // leave the customer with a code they cannot use.
+      sessionStorage.setItem("mithaq.waitlist.phone", normalizedPhone);
+      sessionStorage.setItem("mithaq.waitlist.age18", "true");
+      sessionStorage.setItem("mithaq.waitlist.intent", "true");
+      const supabase = createSupabaseBrowserClient();
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        phone: normalizedPhone,
+        options: { data: { preferred_locale: locale }, shouldCreateUser: true },
+      });
+      if (otpError) {
+        setError(copy.error);
+        return;
+      }
 
-    if (otpError) {
+      // Attribution is optional and must not block a successful OTP request.
+      await recordReferralMilestone("started").catch(() => false);
+      router.push(`/${locale}/waitlist/verify`);
+    } catch {
       setError(copy.error);
+    } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
-      return;
     }
-
-    await recordReferralMilestone("started");
-    sessionStorage.setItem("mithaq.waitlist.phone", parsedPhone.data);
-    sessionStorage.setItem("mithaq.waitlist.age18", "true");
-    sessionStorage.setItem("mithaq.waitlist.intent", "true");
-    router.push(`/${locale}/waitlist/verify`);
   }
 
   const ready =
-    ageConfirmed && intentConfirmed && phoneSchema.safeParse(phone).success;
+    ageConfirmed && intentConfirmed && normalizeWaitlistPhone(phone) !== null;
 
   const eligibilityItems = [
     {
@@ -141,6 +147,7 @@ export function WaitlistAuthStart() {
                 <input
                   type="checkbox"
                   checked={checked}
+                  disabled={isSubmitting}
                   onChange={(event) => setChecked(event.target.checked)}
                   className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 />
@@ -178,6 +185,8 @@ export function WaitlistAuthStart() {
                 autoComplete="tel"
                 dir="ltr"
                 value={phone}
+                disabled={isSubmitting}
+                maxLength={40}
                 onChange={(event) => setPhone(event.target.value)}
                 placeholder="+218 91 000 0000"
                 className="h-14 ps-12 text-base"

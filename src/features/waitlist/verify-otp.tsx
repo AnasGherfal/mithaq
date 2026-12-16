@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { waitlistCopy } from "./copy";
+import { normalizeWaitlistCode } from "./phone-input";
 import { recordReferralMilestone } from "./referral-actions";
 
 const otpSchema = z
@@ -24,38 +25,44 @@ export function VerifyOtp() {
   const [code, setCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
     setError(null);
 
-    const phone = sessionStorage.getItem("mithaq.waitlist.phone");
-    const parsed = otpSchema.safeParse(code);
-    if (!phone || !parsed.success) {
-      setError(copy.error);
-      if (!phone) {
-        router.replace(`/${locale}/waitlist`);
-      }
-      return;
-    }
-
+    submittingRef.current = true;
     setIsSubmitting(true);
-    const supabase = createSupabaseBrowserClient();
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      phone,
-      token: parsed.data,
-      type: "sms",
-    });
+    try {
+      const phone = sessionStorage.getItem("mithaq.waitlist.phone");
+      const parsed = otpSchema.safeParse(code);
+      if (!phone || !parsed.success) {
+        setError(copy.error);
+        if (!phone) router.replace(`/${locale}/waitlist`);
+        return;
+      }
 
-    if (verifyError) {
+      const supabase = createSupabaseBrowserClient();
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        phone,
+        token: parsed.data,
+        type: "sms",
+      });
+      if (verifyError) {
+        setError(copy.error);
+        return;
+      }
+
+      await recordReferralMilestone("phone_verified").catch(() => false);
+      router.replace(`/${locale}/waitlist/questionnaire`);
+      router.refresh();
+    } catch {
       setError(copy.error);
+    } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
-      return;
     }
-
-    await recordReferralMilestone("phone_verified");
-    router.replace(`/${locale}/waitlist/questionnaire`);
-    router.refresh();
   }
 
   return (
@@ -101,10 +108,11 @@ export function VerifyOtp() {
               autoComplete="one-time-code"
               dir="ltr"
               pattern="[0-9]{6}"
-              maxLength={6}
+              maxLength={16}
+              disabled={isSubmitting}
               value={code}
               onChange={(event) =>
-                setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                setCode(normalizeWaitlistCode(event.target.value))
               }
               className="h-16 text-center text-2xl font-semibold tracking-[0.5em] tabular-nums sm:text-3xl"
               required
@@ -144,6 +152,7 @@ export function VerifyOtp() {
             type="button"
             variant="ghost"
             className="w-full text-muted-foreground"
+            disabled={isSubmitting}
             onClick={() => router.push(`/${locale}/waitlist`)}
           >
             <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />

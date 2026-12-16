@@ -7,7 +7,7 @@ export const waitlistCopy = {
       age: "أؤكد أن عمري 18 سنة أو أكثر",
       intent: "أنضم إلى ميثاق بنية جادة للزواج",
       phone: "رقم الهاتف",
-      phoneHelp: "اكتب الرقم بصيغة دولية مثل +21891… ولن يظهر لمستخدمين آخرين.",
+      phoneHelp: "أدخل رقمك الليبي محلياً أو بصيغة دولية مثل +21891… ولن يظهر للأعضاء الآخرين.",
       submit: "إرسال رمز التحقق",
       sending: "جارٍ الإرسال…",
       identityNote: "التحقق من الهاتف لا يعني التحقق من الهوية.",
@@ -47,7 +47,7 @@ export const waitlistCopy = {
       intent: "I am joining Mithaq with serious intent for marriage",
       phone: "Phone number",
       phoneHelp:
-        "Use international format such as +21891… Your number will not be shown to other users.",
+        "Enter your Libyan number locally or internationally, such as +21891… Your number will not be shown to other members.",
       submit: "Send verification code",
       sending: "Sending…",
       identityNote: "Phone verification is not identity verification.",

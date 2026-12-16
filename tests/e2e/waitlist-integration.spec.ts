@@ -17,11 +17,11 @@ test.describe("Milestone 3 verified waitlist", () => {
     await page
       .getByLabel("I am joining Mithaq with serious intent for marriage")
       .check();
-    await page.getByLabel("Phone number").fill("+218910000001");
+    await page.getByLabel("Phone number").fill("٠٩١٠٠٠٠٠٠١");
     await page.getByRole("button", { name: "Send verification code" }).click();
 
     await expect(page).toHaveURL(/\/en\/waitlist\/verify\/?$/);
-    await page.getByLabel("Verification code").fill("123456");
+    await page.getByLabel("Verification code").fill("١٢٣٤٥٦");
     await page.getByRole("button", { name: "Verify and continue" }).click();
 
     await expect(page).toHaveURL(/\/en\/waitlist\/questionnaire\/?$/);
