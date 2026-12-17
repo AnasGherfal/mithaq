@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { normalizeWaitlistCode, normalizeWaitlistPhone } from "@/features/waitlist/phone-input";
+import {
+  normalizeWaitlistCode,
+  normalizeWaitlistPhone,
+} from "@/features/waitlist/phone-input";
 
 describe("waitlist phone input", () => {
   it.each([
@@ -14,12 +17,16 @@ describe("waitlist phone input", () => {
     expect(normalizeWaitlistPhone(input)).toBe(expected);
   });
 
-  it.each(["", "+2189123", "9123456789", "+218812345678", "+44abc", "+440000000000000000"])(
-    "rejects malformed number %s",
-    (input) => {
-      expect(normalizeWaitlistPhone(input)).toBeNull();
-    },
-  );
+  it.each([
+    "",
+    "+2189123",
+    "9123456789",
+    "+218812345678",
+    "+44abc",
+    "+440000000000000000",
+  ])("rejects malformed number %s", (input) => {
+    expect(normalizeWaitlistPhone(input)).toBeNull();
+  });
 
   it.each(["123456", "١٢٣٤٥٦", "۱۲۳۴۵۶", "١٢٣ ٤٥٦"])(
     "normalizes verification code %s",
