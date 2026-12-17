@@ -69,8 +69,8 @@ jobs:
       - name: Check release metadata
         run: pnpm release:metadata:check
 
-      - name: Check store readiness
-        run: pnpm release:store:check
+      - name: Check native store readiness and EAS project link
+        run: pnpm release:native:check
 
       - name: Build production application
         run: pnpm build
