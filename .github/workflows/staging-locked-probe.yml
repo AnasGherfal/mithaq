@@ -1,4 +1,4 @@
-name: Staging locked-origin probe
+name: Staging access challenge probe
 
 on:
   push:
@@ -16,10 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify HTTPS health and fail-closed staging access
+      - name: Verify HTTPS health and password challenge
         env:
           STAGING_ORIGIN: https://mithaq-web-staging.up.railway.app
-          EXPECTED_REVISION: 12bb9b1f1693
+          EXPECTED_REVISION: 0ac6f77137f4
         run: |
           node --input-type=module <<'NODE'
           import { setTimeout as delay } from "node:timers/promises";
@@ -63,9 +63,10 @@ jobs:
             const noIndex = response.headers.get("x-robots-tag")?.includes("noindex");
             console.log(path, response.status, "no-store:", Boolean(noStore), "noindex:", Boolean(noIndex));
             await response.body?.cancel();
-            if (response.status !== 503 || !noStore || !noIndex) {
-              throw new Error("Staging is not verified as locked: " + path);
+            const challenge = response.headers.get("www-authenticate")?.startsWith("Basic ");
+            if (response.status !== 401 || !challenge || !noStore || !noIndex) {
+              throw new Error("Staging password challenge not verified: " + path);
             }
           }
-          console.log("HTTPS health identity and locked staging routes verified");
+          console.log("HTTPS health identity and staging password challenge verified");
           NODE
