@@ -17,6 +17,11 @@
     "production": {
       "environment": "production",
       "autoIncrement": true
+    },
+    "store-beta": {
+      "distribution": "store",
+      "environment": "preview",
+      "autoIncrement": true
     }
   }
 }

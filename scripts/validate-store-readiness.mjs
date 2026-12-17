@@ -221,6 +221,18 @@ if (preview?.autoIncrement !== true) {
   );
 }
 
+const storeBeta = easConfig.build?.["store-beta"];
+if (
+  storeBeta?.distribution !== "store" ||
+  storeBeta?.environment !== "preview" ||
+  storeBeta?.autoIncrement !== true ||
+  storeBeta?.developmentClient === true
+) {
+  errors.push(
+    "EAS store-beta must be a store-distributed standalone build using the preview environment with auto-increment",
+  );
+}
+
 const production = easConfig.build?.production;
 if (production?.environment !== "production") {
   errors.push("EAS production must use the production environment");
@@ -271,5 +283,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Store readiness valid: ${bundleIdentifier} / ${androidPackage}, Expo SDK 54 native beta stack present, discreet notification channel locked, iOS export compliance declared, remote native versioning enabled, 1024px native artwork present, development/preview/production EAS profiles locked, and ${requiredPublicStoreRoutes.length} public review routes present.`,
+  `Store readiness valid: ${bundleIdentifier} / ${androidPackage}, Expo SDK 54 native beta stack present, discreet notification channel locked, iOS export compliance declared, remote native versioning enabled, 1024px native artwork present, development/preview/store-beta/production EAS profiles locked, and ${requiredPublicStoreRoutes.length} public review routes present.`,
 );

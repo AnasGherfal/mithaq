@@ -148,6 +148,17 @@ jobs:
       - name: Validate Expo dependencies and configuration
         run: npx expo-doctor@latest
 
+      # Bundle both real native targets, not a browser approximation.
+      # Reserved .invalid hostname and dummy public key: no live accounts/data.
+      - name: Export iOS and Android release bundles
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://mithaq-ci.invalid
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder
+        run: |
+          npx expo export --platform ios --output-dir /tmp/mithaq-ios
+          npx expo export --platform android --output-dir /tmp/mithaq-android
+
+
   database:
     name: Supabase database and waitlist integration
     runs-on: ubuntu-latest

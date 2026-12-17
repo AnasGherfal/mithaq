@@ -1,128 +1,82 @@
 # Mithaq Mobile
 
-> **Disposable Expo Go preview branch:** `agent/ios-expo-go-preview` exists only to let the current Mithaq UI and member flows run in the App Store version of Expo Go on a physical iPhone without changing the real SDK 57 release branch. This branch targets Expo SDK 54 / React Native 0.81 / React 19.1. Do not merge its dependency downgrade back into `agent/mobile-app-foundation`.
->
-> Expo Go is not a release-equivalent test environment. In particular, Face ID authentication itself cannot be validated in Expo Go on iOS. Final biometrics, standalone behavior, signing, push delivery, splash behavior, and store acceptance must still be tested with signed development/preview/production builds.
+Mithaq's native iOS and Android application is the primary member product.
+The web application supports public information, legal/support routes, and
+restricted administration. Do not treat browser screenshots as native
+acceptance.
 
-Official iOS and Android member app for Mithaq, built with Expo and React Native.
+## Release source
 
-## Free physical-iPhone Expo Go test
+Use `release/private-beta-rc2` as the current reviewed release-candidate branch.
+The beta is Expo SDK 54 / React Native 0.81 / React 19.1. Do not switch to
+historical preview or foundation branches for release work.
 
-From the repository root:
+## Local development
 
-```powershell
-git fetch origin
-git checkout agent/ios-expo-go-preview
-git pull origin agent/ios-expo-go-preview
+From the repository root, use Node.js 24 and the pinned root pnpm version.
+Install root dependencies and start the local Supabase stack if needed.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm db:start
 cd apps/mobile
+npm install --legacy-peer-deps --no-package-lock
 ```
 
-This disposable branch intentionally does not rely on the SDK 57 npm lockfile. Start from a clean generated dependency tree:
+Copy `.env.example` to `.env` and set the local Supabase URL and publishable key.
+Never put a service-role key or server secret in an `EXPO_PUBLIC_*` variable.
+For a physical phone using a local backend, use the development machine's LAN
+IP instead of localhost. Do not use local HTTP addresses in release builds.
 
-```powershell
-Remove-Item -Recurse -Force node_modules -ErrorAction SilentlyContinue
-Remove-Item package-lock.json -ErrorAction SilentlyContinue
-npm install
-npx expo install --fix
+```sh
+npm run check
 npx expo-doctor@latest
-```
-
-Then configure the same browser-safe Supabase environment values you want this phone to reach. For a physical iPhone using local Supabase, `127.0.0.1` points to the phone itself, so use the Windows PC LAN IP. Hosted `mithaq-staging` is preferred once available.
-
-Start the Expo Go development server with:
-
-```powershell
 npx expo start --clear
 ```
 
-Scan the QR code using the iPhone camera / Expo Go. If LAN discovery is blocked by the network, try:
+Expo Go is useful only for development preview. It does not validate signed
+standalone behavior, production splash, native push delivery, Face ID, or store
+acceptance.
 
-```powershell
-npx expo start --tunnel --clear
+## Installable beta
+
+The owner must link the actual Mithaq Expo project and configure signing
+credentials. Never invent a project ID or reuse one from another app.
+
+From `apps/mobile`, authenticate with the intended Expo account and run
+`eas init` using the EAS CLI. Review the resulting project ID in `app.json`.
+Configure the EAS preview environment with the staging project's
+`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+The staging web password is server-only and must never be included in a native
+binary.
+
+From the repository root run `pnpm release:native:check` and verify the complete
+CI and hosted staging readiness gates before distributing builds.
+
+The build profiles have distinct purposes:
+
+| Profile | Purpose | EAS environment |
+| --- | --- | --- |
+| development | Internal development client | development |
+| preview | Internal APK / registered iOS devices | preview |
+| store-beta | TestFlight / Google Play testing | preview |
+| production | Public store release | production |
+
+After credentials and staging readiness have been verified, use the following
+commands from `apps/mobile` for the approved beta:
+
+```sh
+eas build --platform android --profile preview
+eas build --platform ios --profile store-beta
+eas build --platform android --profile store-beta
 ```
 
-### What this branch is for
+The first command produces the internal Android build; the other two prepare
+store-distribution builds that still target staging. Submission to store test
+tracks requires owner-authorized Apple/Google credentials. Never promote the
+staging binaries to public release. Use a separately verified production
+build for launch.
 
-Use it to evaluate:
-
-- Arabic RTL and English LTR presentation
-- screen hierarchy, spacing, typography and premium feel
-- navigation
-- OTP UI and Supabase flows when the selected backend is reachable
-- questionnaire, consent and profile flows
-- introductions, conversations, Activity Center and safety surfaces
-- loading/error/empty states
-- session persistence through Expo SecureStore
-
-Do **not** use this branch as proof of:
-
-- Face ID behavior on iOS
-- signed standalone application behavior
-- production splash-screen behavior
-- push-notification delivery
-- TestFlight/App Store readiness
-- SDK 57 release compatibility
-
-When testing is finished, return to the real product branch:
-
-```powershell
-cd C:\Users\anas2\mithaq
-git checkout agent/mobile-app-foundation
-git pull origin agent/mobile-app-foundation
-```
-
-## Current foundation
-
-- Arabic-first welcome experience with English parity
-- Expo Router navigation
-- Supabase phone OTP authentication
-- Supabase session persistence in chunked Expo SecureStore storage
-- Full native member onboarding and private account flows
-- Private profiles, controlled introductions, conversations and activity
-- Trust/safety and privacy controls
-- Shared Mithaq visual tokens and privacy language
-
-This app uses the same Supabase Auth users, Postgres tables and RLS policies as the web application. It does not introduce a second backend.
-
-## Local Supabase
-
-Start the repository's local Supabase stack from the repository root first:
-
-```powershell
-pnpm db:start
-pnpm supabase status
-```
-
-Create the mobile environment file:
-
-```powershell
-cd apps/mobile
-Copy-Item .env.example .env
-```
-
-Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` using the local Supabase project URL and publishable/anon key. Never use the secret/service-role key in the mobile app.
-
-## Physical-device local backend
-
-For a physical phone on the same Wi-Fi network, `127.0.0.1` refers to the phone itself. Use your computer's LAN IP instead, for example:
-
-```env
-EXPO_PUBLIC_SUPABASE_URL=http://192.168.1.177:54321
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-```
-
-Allow inbound access to the Supabase port through Windows Firewall when prompted.
-
-## Pre-device checks
-
-From `apps/mobile`:
-
-```powershell
-npm run typecheck
-npm run format:check
-npx expo-doctor@latest
-```
-
-## Production branch
-
-The release source of truth remains `agent/mobile-app-foundation` on Expo SDK 57. All permanent fixes and production release work belong there, not on this Expo Go compatibility branch.
+Follow [the release checklist](../../ops/RELEASE_CHECKLIST.md),
+[store submission checklist](../../ops/STORE_SUBMISSION_CHECKLIST.md), and
+[private beta acceptance plan](../../docs/private-beta-acceptance.md).

@@ -13,7 +13,8 @@ Before creating a store binary:
 - After the repository is linked to the real Expo/EAS project,
   `pnpm release:native:check` must pass. This strict gate refuses a native build
   if the EAS `projectId` is missing.
-- Mobile TypeScript, formatting, and Expo Doctor must be green.
+- Mobile TypeScript, formatting, Expo Doctor, and both native production
+  bundle exports must be green.
 - The native beta stack must remain on the reviewed Expo SDK 54 / React Native
   0.81 line until an explicit upgrade is reviewed. `expo-dev-client`,
   `expo-screen-capture`, notifications, SecureStore, local authentication, image
@@ -24,8 +25,9 @@ Before creating a store binary:
   splash configuration, notification plugin, and Face ID permission explanation.
 - `apps/mobile/eas.json` must keep `development` as an internal
   development-client profile, `preview` as the internal staging/acceptance
-  profile, and `production` as the production profile with native build
-  auto-increment enabled.
+  profile, `store-beta` as the store-distributed staging profile for TestFlight
+  and Google Play testing, and `production` as the production profile with
+  native build auto-increment enabled.
 - The public website must expose localized privacy, account-deletion, and
   contact/support pages.
 - The account-deletion page must direct members to the authenticated in-app
@@ -50,6 +52,24 @@ Before the first native development build:
 - Remote push testing starts only after this gate, because Mithaq deliberately
   refuses to register an Expo push token when the native build has no EAS
   project ID.
+
+## Native beta distribution
+
+Mithaq members use the native app. The website is for public information,
+legal/support pages and restricted administration, not the primary member
+experience.
+
+Use the `preview` EAS environment with only the Mithaq staging project public
+URL and publishable key. Build the `store-beta` profile for TestFlight and
+Google Play testing. Do not submit or promote a staging binary to public
+production. The separate `preview` build profile can generate an installable
+Android APK or an iOS ad hoc build for registered devices. Neither is a
+substitute for store-signed acceptance.
+
+Before distributing any build, verify the EAS project link, exact reviewed
+commit, staging environment values, migration parity and hosted readiness.
+Keep build links restricted to approved testers and avoid real member data
+until the two-account acceptance gate passes.
 
 ## Hosted URLs required for store records
 
