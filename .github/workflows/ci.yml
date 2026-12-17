@@ -158,7 +158,6 @@ jobs:
           npx expo export --platform ios --output-dir /tmp/mithaq-ios
           npx expo export --platform android --output-dir /tmp/mithaq-android
 
-
   database:
     name: Supabase database and waitlist integration
     runs-on: ubuntu-latest

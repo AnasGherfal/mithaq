@@ -13,8 +13,8 @@ Before creating a store binary:
 - After the repository is linked to the real Expo/EAS project,
   `pnpm release:native:check` must pass. This strict gate refuses a native build
   if the EAS `projectId` is missing.
-- Mobile TypeScript, formatting, Expo Doctor, and both native production
-  bundle exports must be green.
+- Mobile TypeScript, formatting, Expo Doctor, and both native production bundle
+  exports must be green.
 - The native beta stack must remain on the reviewed Expo SDK 54 / React Native
   0.81 line until an explicit upgrade is reviewed. `expo-dev-client`,
   `expo-screen-capture`, notifications, SecureStore, local authentication, image
@@ -67,9 +67,9 @@ Android APK or an iOS ad hoc build for registered devices. Neither is a
 substitute for store-signed acceptance.
 
 Before distributing any build, verify the EAS project link, exact reviewed
-commit, staging environment values, migration parity and hosted readiness.
-Keep build links restricted to approved testers and avoid real member data
-until the two-account acceptance gate passes.
+commit, staging environment values, migration parity and hosted readiness. Keep
+build links restricted to approved testers and avoid real member data until the
+two-account acceptance gate passes.
 
 ## Hosted URLs required for store records
 

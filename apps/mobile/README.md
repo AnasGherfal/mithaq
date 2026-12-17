@@ -55,12 +55,12 @@ CI and hosted staging readiness gates before distributing builds.
 
 The build profiles have distinct purposes:
 
-| Profile | Purpose | EAS environment |
-| --- | --- | --- |
-| development | Internal development client | development |
-| preview | Internal APK / registered iOS devices | preview |
-| store-beta | TestFlight / Google Play testing | preview |
-| production | Public store release | production |
+| Profile     | Purpose                               | EAS environment |
+| ----------- | ------------------------------------- | --------------- |
+| development | Internal development client           | development     |
+| preview     | Internal APK / registered iOS devices | preview         |
+| store-beta  | TestFlight / Google Play testing      | preview         |
+| production  | Public store release                  | production      |
 
 After credentials and staging readiness have been verified, use the following
 commands from `apps/mobile` for the approved beta:
